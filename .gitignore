@@ -1,0 +1,44 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+htmlcov/
+.coverage
+
+# Large data, local DBs, and temporary artifacts
+data/raw/
+*.db
+*.sqlite
+*.sqlite3
+*.pkl
+*.joblib
+artifacts/tmp/
+!data/sample/**
+!data/synthetic/**
+
+# Packaging and OS clutter
+*.zip
+*.tar.gz
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log
