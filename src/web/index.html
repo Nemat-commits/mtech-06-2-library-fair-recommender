@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Library Fair Recommender — Project 06.2</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="/static/vendor/chart.umd.min.js" defer></script>
+  <script src="/static/app.js" type="module" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">06.2</div>
+        <div>
+          <h1>Library Fair Recommender</h1>
+          <p class="subtitle">Implicit wALS · HiGHS MILP Exposure Constraints · Cold-Start Projection</p>
+        </div>
+      </div>
+      <div class="status-strip" id="statusStrip" aria-live="polite">
+        <span class="pill" id="pillDb">DB: checking</span>
+        <span class="pill" id="pillModel">Model: checking</span>
+        <span class="pill pill-privacy">Zero PII · HMAC-SHA256</span>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Application sections">
+      <button class="tab active" role="tab" aria-selected="true" data-tab="overview">1. Overview &amp; F1 Model</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="recommend">2. Recommendations &amp; F2 Fairness</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="catalogue">3. Catalogue &amp; F3 Cold Start</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="tradeoff">4. Trade-Off Analytics (F4)</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div id="globalBanner" class="banner hidden" role="alert"></div>
+
+    <!-- TAB 1: Overview & F1 -->
+    <section id="tab-overview" class="panel active" role="tabpanel">
+      <div class="kpi-grid" id="kpiGrid">
+        <article class="card kpi"><span class="kpi-label">Active Books</span><strong class="kpi-val" id="kpiBooks">—</strong><span class="kpi-sub" id="kpiColdSub">— cold-start arrivals</span></article>
+        <article class="card kpi"><span class="kpi-label">Anonymised Loans</span><strong class="kpi-val" id="kpiLoans">—</strong><span class="kpi-sub">Aggregated repeat-weighted</span></article>
+        <article class="card kpi"><span class="kpi-label">wALS Recall@10 (Test)</span><strong class="kpi-val" id="kpiRecall">—</strong><span class="kpi-sub" id="kpiPopSub">Popularity baseline: —</span></article>
+        <article class="card kpi"><span class="kpi-label">Cold-Start Cosine Sim</span><strong class="kpi-val" id="kpiColdCos">—</strong><span class="kpi-sub" id="kpiColdRmse">RMSE: —</span></article>
+      </div>
+
+      <div class="two-col">
+        <article class="card">
+          <div class="card-head">
+            <h2>Historical Loan Share Skew Across Subjects</h2>
+            <span class="tag">Popularity Bias Evidence</span>
+          </div>
+          <p class="card-desc">Synthetic campus borrowing concentrates heavily in large departments (CS, Business, EE), leaving smaller subjects under-exposed before fairness re-ranking.</p>
+          <div class="chart-box">
+            <canvas id="loanSkewChart"></canvas>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>F1 — Train / Retrain Implicit wALS</h2>
+            <span class="tag">Hu–Koren–Volinsky</span>
+          </div>
+          <form id="trainForm" class="form-grid">
+            <label>Latent Factors (k)
+              <input type="number" id="trFactors" min="4" max="128" value="32" required />
+            </label>
+            <label>Confidence Alpha (&alpha;)
+              <input type="number" id="trAlpha" min="1" max="200" step="1" value="20" required />
+            </label>
+            <label>Regularisation (&lambda;)
+              <input type="number" id="trReg" min="0.001" max="10" step="0.01" value="0.05" required />
+            </label>
+            <label>Iterations
+              <input type="number" id="trIter" min="1" max="100" value="20" required />
+            </label>
+            <label>Confidence Scaling
+              <select id="trMode">
+                <option value="linear" selected>Linear: 1 + &alpha;&middot;r</option>
+                <option value="log">Log: 1 + &alpha;&middot;ln(1 + r)</option>
+              </select>
+            </label>
+            <label>Seed
+              <input type="number" id="trSeed" min="0" value="42" required />
+            </label>
+            <div class="form-actions full-row">
+              <button type="submit" class="btn btn-primary" id="btnTrain">Train wALS &amp; Project Cold-Start</button>
+              <span class="muted" id="trainStatus"></span>
+            </div>
+          </form>
+          <div class="metric-note" id="latestModelBox">No training metrics loaded yet.</div>
+        </article>
+      </div>
+
+      <article class="card privacy-card">
+        <h3>Privacy &amp; Ethics Notice</h3>
+        <p>All borrowing records in this demo are <strong>100% synthetic</strong>. Patron identifiers are stored solely as keyed <strong>HMAC-SHA256</strong> digests (<code>user_hash</code>) using the <code>USER_HASH_SALT</code> environment variable. No names, student registration numbers, or raw emails exist in the schema.</p>
+      </article>
+    </section>
+
+    <!-- TAB 2: Recommendations & F2 -->
+    <section id="tab-recommend" class="panel" role="tabpanel">
+      <article class="card">
+        <div class="card-head">
+          <h2>F2 — Exposure-Constrained Recommendation Comparator</h2>
+          <span class="tag">scipy.optimize.milp (HiGHS)</span>
+        </div>
+        <form id="recForm" class="rec-controls">
+          <label>Anonymised Patron
+            <select id="recPatron"></select>
+          </label>
+          <label>Or Ephemeral Token (hashed server-side)
+            <input type="text" id="recCustomToken" placeholder="e.g. cold-user-demo-1" />
+          </label>
+          <label>Top-K
+            <input type="number" id="recTopK" min="1" max="30" value="10" />
+          </label>
+          <label>Constraint Mode
+            <select id="recMode">
+              <option value="rolling_budget" selected>rolling_budget (12 subjects, K=10)</option>
+              <option value="per_slate">per_slate (hard single-slate)</option>
+            </select>
+          </label>
+          <label class="slider-label">
+            Min Subject Share: <strong id="recShareLabel">4.0%</strong>
+            <input type="range" id="recShare" min="0" max="0.16" step="0.005" value="0.04" />
+            <small class="hint">Tip: slide above 8.3% (12 &times; floor &gt; 100%) to test live HTTP 422 failure handling.</small>
+          </label>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="btnRec">Generate Fair Recommendations</button>
+            <button type="button" class="btn btn-danger-outline" id="btnTriggerFail">Test 422 Failure (15%)</button>
+          </div>
+        </form>
+        <div id="recMeta" class="meta-bar hidden"></div>
+        <div id="recErrorBox" class="error-box hidden" role="alert"></div>
+      </article>
+
+      <div class="two-col">
+        <article class="card">
+          <div class="card-head">
+            <h3>MILP Fair Re-Ranked Slate</h3>
+            <span class="tag tag-green">Constrained</span>
+          </div>
+          <div class="table-wrap">
+            <table id="fairTable">
+              <thead>
+                <tr><th>#</th><th>Book</th><th>Subject</th><th>Score</th><th>Shift</th><th>Flag</th></tr>
+              </thead>
+              <tbody><tr><td colspan="6" class="empty">Run a recommendation query above.</td></tr></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>Unconstrained wALS Top-K</h3>
+            <span class="tag tag-amber">Baseline</span>
+          </div>
+          <div class="table-wrap">
+            <table id="uncTable">
+              <thead>
+                <tr><th>#</th><th>Book</th><th>Subject</th><th>Score</th><th>Flag</th></tr>
+              </thead>
+              <tbody><tr><td colspan="5" class="empty">Run a recommendation query above.</td></tr></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-head">
+          <h3>Subject Exposure Log (DCG Position-Weighted)</h3>
+          <span class="tag" id="exposureGiniTag">Gini: —</span>
+        </div>
+        <div class="table-wrap">
+          <table id="exposureTable">
+            <thead>
+              <tr><th>Subject</th><th>Slate Hits</th><th>Slate Share</th><th>Tracked Share</th><th>Min Floor</th><th>Status</th></tr>
+            </thead>
+            <tbody><tr><td colspan="6" class="empty">No recommendation run logged yet.</td></tr></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- TAB 3: Catalogue & F3 -->
+    <section id="tab-catalogue" class="panel" role="tabpanel">
+      <div class="two-col">
+        <article class="card">
+          <div class="card-head">
+            <h2>F3 — Add New Arrival (Cold Start Projection)</h2>
+            <span class="tag">TF-IDF + Ridge</span>
+          </div>
+          <p class="card-desc">Books added here have zero loans. Upon submission they are projected directly into the wALS latent factor space and become immediately eligible for recommendations.</p>
+          <form id="bookForm" class="form-grid">
+            <label class="full-row">Title
+              <input type="text" id="bkTitle" placeholder="e.g. Himalayan Medicinal Flora Conservation" required minlength="2" />
+            </label>
+            <label>Anonymous Author
+              <input type="text" id="bkAuthor" value="Author-NEW-001" required minlength="2" />
+            </label>
+            <label>Subject
+              <select id="bkSubject" required></select>
+            </label>
+            <label class="full-row">Keywords (comma-separated)
+              <input type="text" id="bkKeywords" placeholder="ethnobotany, conservation, taxonomy, himalayan flora" required minlength="2" />
+            </label>
+            <label class="full-row">Description
+              <textarea id="bkDesc" rows="2" placeholder="Short monograph description for TF-IDF projection."></textarea>
+            </label>
+            <div class="form-actions full-row">
+              <button type="submit" class="btn btn-primary" id="btnAddBook">Add &amp; Project Book</button>
+              <button type="button" class="btn btn-secondary" id="btnReproject">Project Unprojected Books</button>
+            </div>
+          </form>
+          <div id="coldResultBox" class="result-box hidden"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>Library Catalogue</h2>
+            <div class="inline-filters">
+              <select id="catSubjectFilter"><option value="">All subjects</option></select>
+              <label class="checkbox-inline"><input type="checkbox" id="catColdOnly" /> Cold-start only</label>
+            </div>
+          </div>
+          <div class="inline-filters">
+            <input type="search" id="catSearch" placeholder="Search title, ID, or keywords..." />
+            <button type="button" class="btn btn-secondary" id="btnSearchBooks">Filter</button>
+          </div>
+          <div class="table-wrap compact-tall">
+            <table id="booksTable">
+              <thead>
+                <tr><th>ID</th><th>Title</th><th>Subject</th><th>Status</th><th>Vector</th></tr>
+              </thead>
+              <tbody><tr><td colspan="5" class="empty">Loading catalogue...</td></tr></tbody>
+            </table>
+          </div>
+          <div class="pager" id="catPager"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- TAB 4: Trade-Off Analytics & F4 -->
+    <section id="tab-tradeoff" class="panel" role="tabpanel">
+      <article class="card">
+        <div class="card-head">
+          <h2>F4 — Accuracy vs. Subject Coverage &amp; Gini Trade-Off</h2>
+          <div class="form-actions">
+            <button type="button" class="btn btn-primary" id="btnRunSweep">Run Evaluation Sweep</button>
+            <a class="btn btn-secondary" href="/api/v1/evaluation/artifacts/tradeoff_curve.png" target="_blank" rel="noopener">PNG Curve</a>
+            <a class="btn btn-secondary" href="/api/v1/evaluation/artifacts/tradeoff_results.csv" target="_blank" rel="noopener">CSV</a>
+            <a class="btn btn-secondary" href="/api/v1/evaluation/artifacts/tradeoff_results.json" target="_blank" rel="noopener">JSON</a>
+          </div>
+        </div>
+        <div class="rec-controls compact">
+          <label>Evaluated Test Users
+            <input type="number" id="swUsers" min="10" max="1000" value="250" />
+          </label>
+          <label>Top-K
+            <input type="number" id="swTopK" min="5" max="20" value="10" />
+          </label>
+          <span class="muted" id="sweepStatus">Ready.</span>
+        </div>
+      </article>
+
+      <div class="two-col">
+        <article class="card">
+          <h3>Recall@10, NDCG@10 &amp; Gini vs. Min Exposure Floor</h3>
+          <div class="chart-box"><canvas id="tradeoffChart"></canvas></div>
+        </article>
+        <article class="card">
+          <h3>Observed Min Subject Share vs. Requested Floor</h3>
+          <div class="chart-box"><canvas id="floorGuaranteeChart"></canvas></div>
+        </article>
+      </div>
+
+      <article class="card">
+        <h3>Sweep Results Table</h3>
+        <div class="table-wrap">
+          <table id="tradeoffTable">
+            <thead>
+              <tr>
+                <th>Label</th><th>Floor</th><th>Recall@10</th><th>NDCG@10</th>
+                <th>Pop Recall@10</th><th>Subj Cov</th><th>Item Cov</th>
+                <th>Gini</th><th>Min Obs Share</th><th>Avg ms</th><th>Feasible</th>
+              </tr>
+            </thead>
+            <tbody><tr><td colspan="11" class="empty">Run or load trade-off evaluation.</td></tr></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Intern 06 — Nemat ullah · M-Tech Production &amp; Marketing Batch 2 (2026) · Project 06.2</span>
+    <a href="/docs" target="_blank" rel="noopener">OpenAPI / Swagger Docs</a>
+  </footer>
+</body>
+</html>
