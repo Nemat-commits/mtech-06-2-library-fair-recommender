@@ -1,0 +1,16 @@
+{
+  "train_loans": 33106,
+  "warm_users": 2500,
+  "warm_books": 1100,
+  "cold_books_projected": 100,
+  "val_recall_at_10": 0.215336,
+  "val_ndcg_at_10": 0.131422,
+  "test_recall_at_10": 0.224133,
+  "test_ndcg_at_10": 0.165835,
+  "popularity_recall_at_10": 0.151113,
+  "popularity_ndcg_at_10": 0.103151,
+  "cold_start_val_cosine_sim": 0.461644,
+  "cold_start_val_rmse": 0.018884,
+  "cold_start_ridge_alpha": 10.0,
+  "duration_s": 1.868
+}

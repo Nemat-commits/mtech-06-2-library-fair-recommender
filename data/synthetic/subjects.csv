@@ -1,0 +1,13 @@
+id,code,name,department_tier,default_min_share
+1,CS,Computer Science,large,0.04
+2,BUS,Business Administration,large,0.04
+3,EE,Electrical Engineering,large,0.04
+4,PHY,Physics,medium,0.04
+5,ECO,Economics,medium,0.04
+6,PSY,Psychology,medium,0.04
+7,ENG,English Literature,medium,0.04
+8,URD,Urdu Classics,small,0.04
+9,BOT,Botany,small,0.04
+10,ENV,Environmental Law,small,0.04
+11,ART,Art History,small,0.04
+12,LIS,Library Science,small,0.04

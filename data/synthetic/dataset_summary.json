@@ -1,0 +1,30 @@
+{
+  "seed": 42,
+  "subjects": 12,
+  "books_total": 1200,
+  "books_warm": 1100,
+  "books_cold_start": 100,
+  "patrons_hashed": 2500,
+  "loan_rows": 44280,
+  "total_loan_events": 75971,
+  "split_counts": {
+    "train": 33106,
+    "val": 4492,
+    "test": 6682
+  },
+  "subject_loan_shares": {
+    "CS": 0.1883,
+    "BUS": 0.1695,
+    "EE": 0.1555,
+    "PHY": 0.0912,
+    "ECO": 0.0851,
+    "PSY": 0.0806,
+    "ENG": 0.0694,
+    "URD": 0.0355,
+    "BOT": 0.0346,
+    "ENV": 0.031,
+    "ART": 0.0305,
+    "LIS": 0.0289
+  },
+  "privacy_note": "100% synthetic data; user_hash is keyed HMAC-SHA256; zero real student or library data."
+}
