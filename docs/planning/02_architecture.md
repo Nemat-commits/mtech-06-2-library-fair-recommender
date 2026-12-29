@@ -93,7 +93,7 @@ sequenceDiagram
 2. **Validation Guard:** Checks `sum(min_shares) <= 1.0`, every subject has candidate books available, and in `per_slate` mode checks `sum(ceil_slot_floors) <= top_k`. **If violated, immediately returns HTTP `422` with structured details — never silently drops constraints.**
 3. **Candidate Generation:**
    - Warm user: dot product `u_hat · V^T` across warm AND projected cold-start books in `book_factors` (excluding already-loaned books if `exclude_seen=true`). Selects top `M` overall candidates PLUS top `r_s` candidates per subject so every subject is represented in the candidate pool `C` (prevents artificial candidate-pool infeasibility).
-   - Cold-start user (no loan history): scores books via smoothed popularity × recency/cold-start bonus, clearly flagged as `user_state: "cold_start"`.
+   - Cold-start user (no loan history): scores warm books by smoothed popularity (loan total normalised to `[0, 1]`); cold-start books receive a fixed popularity-scaled fallback score (`0.35` if projected, `0.1` otherwise), clearly flagged as `user_state: "cold_start"`. The score is a popularity proxy only — no collaborative signal exists for patrons with zero loan history.
 4. **MILP Re-Ranking (HiGHS):** Solves position-weighted binary assignment MILP (`x_{i,r} ∈ {0, 1}`) maximizing relevance × DCG examination weight subject to subject exposure floors (or rolling-budget deficit floor adjusted against recent `exposure_log`).
 5. **Audit Persistence:** Writes served items to `recommendation_events` and updates run-level subject exposure shares in `exposure_log`. Returns ranked recommendations with raw score, rank shift, subject, `is_cold_start` badge, constraint satisfaction proof, and solver status/latency.
 

@@ -12,4 +12,5 @@ python-dotenv==1.2.5
 scikit-learn==1.9.1
 scipy==1.17.1
 sqlalchemy==2.1.10
+threadpoolctl==3.8.0
 uvicorn[standard]==0.58.0
