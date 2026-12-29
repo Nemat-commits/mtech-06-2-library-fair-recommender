@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-library_fair_rec}
+      POSTGRES_USER: ${POSTGRES_USER:-librec_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-librec_user} -d ${POSTGRES_DB:-library_fair_rec}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-librec_user}:${POSTGRES_PASSWORD:-changeme}@db:5432/${POSTGRES_DB:-library_fair_rec}
+      USER_HASH_SALT: ${USER_HASH_SALT:-dev-salt}
+      SYNTHETIC_DATA_DIR: /app/data/synthetic
+      ARTIFACTS_DIR: /app/artifacts
+      AUTO_BOOTSTRAP: "false"
+      RANDOM_SEED: ${RANDOM_SEED:-42}
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - artifacts_data:/app/artifacts
+
+volumes:
+  pgdata:
+  artifacts_data:
