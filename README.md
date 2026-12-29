@@ -19,27 +19,32 @@ An implicit-feedback library recommender combining **weighted Alternating Least 
 
 ---
 
-## Quick Start — Single Documented Command (Docker Compose Primary)
+## Quick Start
 
-Prerequisites: Docker Desktop / Docker Engine with Compose v2.
+### ⚠️ Docker Compose path — NOT YET VERIFIED
+
+> **Status (2026-12-29): `docker compose up --build` has NEVER been executed end-to-end.** The Docker Desktop / WSL2 stack could not be installed on the development PC used for this build (`Virtualization Enabled In Firmware: No`, non-elevated shell, reboot required). The `Dockerfile` and `docker-compose.yml` below are **statically reviewed only** — they are plausible but unproven. **Do not treat the Compose route as the verified entry point until someone runs it on a Docker-enabled machine and confirms the steps below.** Until then, use the verified local (non-Docker) route in the next section, which has been executed end-to-end (tests, bootstrap, live API, and the clean-extract ZIP check all pass).
+
+The Compose stack, once executed on a Docker-enabled host, is started with two commands:
 
 ```bash
 cp .env.example .env
 docker compose up --build
 ```
 
-What starts automatically:
+Expected behaviour (to be confirmed on first real execution):
 1. `db` (`postgres:16-alpine`) starts and passes `pg_isready` healthcheck.
-2. `api` waits for `db`, runs `python scripts/bootstrap.py` (Alembic migration → idempotent synthetic seed → F1/F3 train → F4 trade-off sweep), and serves:
+2. `api` waits for `db` healthy, runs `python scripts/bootstrap.py` (Alembic migration → idempotent synthetic seed → F1/F3 train → F4 trade-off sweep), and serves:
    - **Web Portal:** `http://localhost:8000`
    - **OpenAPI / Swagger Docs:** `http://localhost:8000/docs`
    - **Health Check:** `http://localhost:8000/api/v1/health`
+3. The `api` container reports its own `HEALTHCHECK` status via `GET /api/v1/health`.
 
-> **Verification Honesty Note (2026-12-29):** Docker Desktop & WSL2 could **not** be installed/executed on the Windows development PC used for initial build because `Virtualization Enabled In Firmware: No` (BIOS SVM Mode disabled), the shell was non-elevated (`IsAdmin: False`), and a reboot is required. **`docker compose up --build` is therefore NOT yet verified on this host** and must be executed on a Docker-enabled machine before tagging/freezing final `v1.0`.
+> If the Compose route fails on first execution, treat that as the expected state, fix the breakage, and re-run — **do not mark `v1.0` frozen until this route is genuinely verified.**
 
 ---
 
-## Local Non-Docker Setup & Run (Verified on Windows Python 3.11.9)
+## Local Non-Docker Setup & Run — ✅ VERIFIED Route (executed end-to-end: tests, bootstrap, live API, clean-ZIP extract)
 
 ```powershell
 # 1. Create isolated virtual environment
@@ -85,7 +90,7 @@ See [`.env.example`](.env.example). No real secrets are committed anywhere in co
 ## Running Tests & Standalone Evaluation
 
 ```powershell
-# Full unit + integration test suite with coverage (verified locally: 14 passed, 92% coverage)
+# Full unit + integration test suite with coverage (verified locally: 29 passed, 96% coverage)
 .\.venv\Scripts\python.exe -m pytest -v --cov=src --cov-report=term-missing
 
 # Full 2,500-patron synthetic corpus + 250-user F4 trade-off sweep
@@ -114,6 +119,12 @@ python scripts/package_zip.py --ref v1.0 --out dist/06.2-library-fair-recommende
 Verifies ZIP is strictly `< 500 MB`, built from the tagged Git commit (`git archive`), and contains zero `.venv/`, `node_modules/`, `__pycache__/`, `.pytest_cache/`, `.git/`, or `.env` files.
 
 ---
+
+## Security & Operational Notes
+
+- **No authentication or rate limiting.** This is an internal demo/evaluation service: `POST /api/v1/train`, `POST /api/v1/evaluation/tradeoff`, and `POST /api/v1/books` are unauthenticated and unthrottled, so any peer that can reach the port can trigger heavy training/sweep compute. Do **not** expose the service to untrusted networks without adding auth (e.g. a reverse proxy with authentication) — the brief explicitly scopes SSO/auth integrations out of this project.
+- **Secrets.** No real secrets are committed. `POSTGRES_PASSWORD` and `USER_HASH_SALT` defaults in `.env.example` (`changeme`, `dev-salt`) are dev-only placeholders; override both in `.env` for any real deployment. Rotating `USER_HASH_SALT` breaks cross-deployment linkability of `user_hash` values (by design).
+- **Determinism.** Set `OPENBLAS_NUM_THREADS=1` (already set in the `Dockerfile`) before running bootstrap/evaluation, otherwise OpenBLAS thread counts can shift wALS numerics slightly and the exported metrics will drift from the committed `artifacts/` snapshots.
 
 ## Privacy, Ethics & AI Disclosure
 

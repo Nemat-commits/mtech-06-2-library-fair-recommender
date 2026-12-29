@@ -265,7 +265,8 @@ def run_tradeoff_sweep(
             "cold_start_impressions",
         ]
         with csv_path.open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(fh, fieldnames=fieldnames)
+            # Fixed LF line terminator so exported CSVs are byte-stable across platforms.
+            writer = csv.DictWriter(fh, fieldnames=fieldnames, lineterminator="\n")
             writer.writeheader()
             for p in points:
                 writer.writerow({k: p[k] for k in fieldnames})
